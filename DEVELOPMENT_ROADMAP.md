@@ -17,7 +17,7 @@ Dokumen ini menjadi peta kerja utama NovaRoot. Tahap dikerjakan berurutan agar s
 |---|---|---|---|
 | 0 | Fondasi proyek dan build | Struktur Android yang konsisten, konfigurasi Gradle/SDK, workflow CI, APK debug yang berhasil dibuat dan diarsipkan | Build debug CI pertama berhasil; stabilitas build berulang masih perlu dipantau |
 | 1 | Dashboard NovaRoot | Tema hitam-hijau, navigasi, kartu fitur, informasi perangkat, maskot, dan status awal yang tidak mengarang kondisi root | Dashboard sudah berhasil dikompilasi ke APK; uji tampilan di perangkat nyata masih menunggu |
-| 2 | Diagnostik perangkat | Model, produsen, Android/API, ABI, fingerprint/build, SoC bila tersedia, status bootloader dan Verified Boot bila tersedia, serta pemeriksaan root read-only | Implementasi awal masuk; menunggu build dan uji perangkat nyata |
+| 2 | Diagnostik perangkat | Model, produsen, Android/API, ABI, fingerprint/build, SoC bila tersedia, status bootloader dan Verified Boot bila tersedia, serta pemeriksaan root read-only | Unit test dan build APK CI berhasil; menunggu uji perangkat nyata |
 | 3 | Pengelola berkas firmware | Pemilih berkas lokal, identifikasi boot/init_boot/vendor_boot/recovery image, ukuran, checksum SHA-256, salinan cadangan, dan validasi nama/model/build | Direncanakan |
 | 4 | Integrasi patch Magisk | Alur bantuan menggunakan rilis resmi Magisk, pencocokan image dengan firmware perangkat yang tepat, patch pada perangkat bila didukung, dan verifikasi berkas hasil patch | Direncanakan |
 | 5 | Profil kompatibilitas | Matriks perangkat per model, chipset, versi Android, jenis partisi boot, metode OEM, dan hasil pengujian; perangkat yang belum diverifikasi ditandai belum didukung | Direncanakan |
