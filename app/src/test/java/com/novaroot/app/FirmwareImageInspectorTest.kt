@@ -36,11 +36,27 @@ class FirmwareImageInspectorTest {
     }
 
     @Test
+    fun legacyBootV1RejectsTruncatedRecoveryDtbo() {
+        val header = androidBootHeader(version = 1)
+        putInt(header, 1632, 8192)
+        val result = FirmwareImageInspector.inspect("recovery.img", header, 4096L)
+        assertFalse(result.accepted)
+    }
+
+    @Test
     fun rejectsBootImageWhoseDeclaredKernelDoesNotFitFile() {
         val header = androidBootHeader(version = 3)
         putInt(header, 8, 8192)
         val result = FirmwareImageInspector.inspect("boot.img", header, 4096L)
         assertFalse(result.accepted)
+    }
+
+    @Test
+    fun vendorBootVersionThreeIsRecognized() {
+        val header = vendorBootHeader(version = 3)
+        val result = FirmwareImageInspector.inspect("vendor_boot.img", header, 8192L)
+        assertTrue(result.accepted)
+        assertEquals(3, result.headerVersion)
     }
 
     @Test
