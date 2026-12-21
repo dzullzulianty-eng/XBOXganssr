@@ -8,6 +8,10 @@ NovaRoot is an Android root-management companion built with Kotlin and Jetpack C
 - Read-only root status check using `su -c id`.
 - GitHub Actions workflow builds a debug APK artifact.
 
+## Development roadmap
+
+See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) for the phased plan, milestones, and release criteria.
+
 ## Build
 Push to `main`, then open the **Actions** tab and download the `NovaRoot-debug-apk` artifact after **Build NovaRoot APK** succeeds.
 
