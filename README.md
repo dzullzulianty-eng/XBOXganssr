@@ -18,7 +18,7 @@ Implementasi diagnostik lokal dan batasannya dijelaskan di [dokumen Tahap 2](doc
 
 ## Tahap 3 — Firmware Manager
 
-Firmware Manager read-only dijelaskan di [dokumen Tahap 3](docs/PHASE3_FIRMWARE_MANAGER.md). Fitur ini memilih file dengan Android document picker, memeriksa header dasar, menghitung SHA-256, dan menyimpan salinan privat jika valid. Kecocokan model/build dan uji file nyata masih harus diverifikasi.
+Firmware Manager read-only dijelaskan di [dokumen Tahap 3](docs/PHASE3_FIRMWARE_MANAGER.md). Fitur ini memilih file melalui Android document picker, memeriksa struktur header dan panjang komponen dasar, menghitung SHA-256, serta menyimpan salinan privat jika format dikenali. Unit test dan build APK CI berhasil; kecocokan model/build dan uji impor pada perangkat nyata masih harus diverifikasi.
 
 ## Build
 Push to `main`, then open the **Actions** tab and download the `NovaRoot-debug-apk` artifact after **Build NovaRoot APK** succeeds.
