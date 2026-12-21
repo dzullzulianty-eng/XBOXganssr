@@ -33,6 +33,9 @@ object FirmwareImageInspector {
     private const val VENDOR_BOOT_VERSION_OFFSET = 8
     private const val VENDOR_BOOT_HEADER_SIZE_OFFSET = 2096
     private const val VENDOR_BOOT_V3_MIN_HEADER_SIZE = 2112
+    private const val VENDOR_BOOT_V4_MIN_HEADER_SIZE = 2128
+    private const val LEGACY_BOOT_V1_MIN_HEADER_SIZE = 1648
+    private const val LEGACY_BOOT_V2_MIN_HEADER_SIZE = 1660
     private const val MAX_HEADER_SIZE = 64 * 1024
 
     private val bootMagic = "ANDROID!".toByteArray(Charsets.US_ASCII)
@@ -101,16 +104,39 @@ object FirmwareImageInspector {
                 return rejected(partition, "Nilai page size pada header legacy tidak valid.")
             }
 
+            val requiredHeaderSize = when (version) {
+                1 -> LEGACY_BOOT_V1_MIN_HEADER_SIZE
+                2 -> LEGACY_BOOT_V2_MIN_HEADER_SIZE
+                else -> 44
+            }
+            if (header.size < requiredHeaderSize || fileSize < requiredHeaderSize) {
+                return rejected(partition, "Header boot image legacy v$version terpotong.")
+            }
+
             val kernelSize = readUInt32Le(header, 8)
                 ?: return rejected(partition, "Ukuran kernel pada header legacy tidak tersedia.")
             val ramdiskSize = readUInt32Le(header, 16)
                 ?: return rejected(partition, "Ukuran ramdisk pada header legacy tidak tersedia.")
             val secondSize = readUInt32Le(header, 24)
                 ?: return rejected(partition, "Ukuran second stage pada header legacy tidak tersedia.")
+            val recoveryDtboSize = if (version >= 1) {
+                readUInt32Le(header, 1632)
+                    ?: return rejected(partition, "Ukuran recovery DTBO pada header v1/v2 tidak tersedia.")
+            } else {
+                0L
+            }
+            val dtbSize = if (version >= 2) {
+                readUInt32Le(header, 1648)
+                    ?: return rejected(partition, "Ukuran DTB pada header v2 tidak tersedia.")
+            } else {
+                0L
+            }
             val minimumSize = pageSize.toLong() +
                 alignToPage(kernelSize, pageSize.toLong()) +
                 alignToPage(ramdiskSize, pageSize.toLong()) +
-                alignToPage(secondSize, pageSize.toLong())
+                alignToPage(secondSize, pageSize.toLong()) +
+                alignToPage(recoveryDtboSize, pageSize.toLong()) +
+                alignToPage(dtbSize, pageSize.toLong())
             if (minimumSize > fileSize) {
                 return rejected(partition, "Ukuran file lebih kecil daripada komponen minimum yang dinyatakan header boot image legacy.")
             }
@@ -190,10 +216,15 @@ object FirmwareImageInspector {
             return rejected(partition, "Page size pada header vendor_boot tidak valid.")
         }
 
+        val minimumHeaderSize = if (version == 4) {
+            VENDOR_BOOT_V4_MIN_HEADER_SIZE
+        } else {
+            VENDOR_BOOT_V3_MIN_HEADER_SIZE
+        }
         val declaredHeaderSize = readIntLe(header, VENDOR_BOOT_HEADER_SIZE_OFFSET)
             ?: return rejected(partition, "Header vendor_boot tidak lengkap.")
-        if (header.size < VENDOR_BOOT_V3_MIN_HEADER_SIZE ||
-            declaredHeaderSize !in VENDOR_BOOT_V3_MIN_HEADER_SIZE..MAX_HEADER_SIZE ||
+        if (header.size < minimumHeaderSize ||
+            declaredHeaderSize !in minimumHeaderSize..MAX_HEADER_SIZE ||
             declaredHeaderSize.toLong() > fileSize ||
             declaredHeaderSize > header.size
         ) {
