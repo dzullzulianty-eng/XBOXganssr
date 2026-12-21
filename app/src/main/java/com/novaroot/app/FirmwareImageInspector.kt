@@ -97,8 +97,22 @@ object FirmwareImageInspector {
         if (version <= 2) {
             val pageSize = readIntLe(header, 36)
                 ?: return rejected(partition, "Header legacy tidak lengkap.")
-            if (pageSize !in 2048..65536 || (pageSize and (pageSize - 1)) != 0) {
+            if (!isValidPageSize(pageSize)) {
                 return rejected(partition, "Nilai page size pada header legacy tidak valid.")
+            }
+
+            val kernelSize = readUInt32Le(header, 8)
+                ?: return rejected(partition, "Ukuran kernel pada header legacy tidak tersedia.")
+            val ramdiskSize = readUInt32Le(header, 16)
+                ?: return rejected(partition, "Ukuran ramdisk pada header legacy tidak tersedia.")
+            val secondSize = readUInt32Le(header, 24)
+                ?: return rejected(partition, "Ukuran second stage pada header legacy tidak tersedia.")
+            val minimumSize = pageSize.toLong() +
+                alignToPage(kernelSize, pageSize.toLong()) +
+                alignToPage(ramdiskSize, pageSize.toLong()) +
+                alignToPage(secondSize, pageSize.toLong())
+            if (minimumSize > fileSize) {
+                return rejected(partition, "Ukuran file lebih kecil daripada komponen minimum yang dinyatakan header boot image legacy.")
             }
         } else {
             val declaredHeaderSize = readIntLe(header, 20)
@@ -108,6 +122,25 @@ object FirmwareImageInspector {
                 declaredHeaderSize > header.size
             ) {
                 return rejected(partition, "Ukuran header boot image modern tidak masuk akal atau terpotong.")
+            }
+
+            val kernelSize = readUInt32Le(header, 8)
+                ?: return rejected(partition, "Ukuran kernel pada header modern tidak tersedia.")
+            val ramdiskSize = readUInt32Le(header, 12)
+                ?: return rejected(partition, "Ukuran ramdisk pada header modern tidak tersedia.")
+            val signatureSize = if (version == 4) {
+                readUInt32Le(header, 1580)
+                    ?: return rejected(partition, "Ukuran signature pada header v4 tidak tersedia.")
+            } else {
+                0L
+            }
+            val pageSize = 4096L
+            val minimumSize = pageSize +
+                alignToPage(kernelSize, pageSize) +
+                alignToPage(ramdiskSize, pageSize) +
+                alignToPage(signatureSize, pageSize)
+            if (minimumSize > fileSize) {
+                return rejected(partition, "Ukuran file lebih kecil daripada komponen minimum yang dinyatakan header boot image modern.")
             }
         }
 
@@ -151,6 +184,12 @@ object FirmwareImageInspector {
             return rejected(partition, "Versi vendor_boot $version tidak termasuk format v3/v4 yang didukung pemeriksa ini.")
         }
 
+        val pageSize = readIntLe(header, 12)
+            ?: return rejected(partition, "Page size pada header vendor_boot tidak tersedia.")
+        if (!isValidPageSize(pageSize)) {
+            return rejected(partition, "Page size pada header vendor_boot tidak valid.")
+        }
+
         val declaredHeaderSize = readIntLe(header, VENDOR_BOOT_HEADER_SIZE_OFFSET)
             ?: return rejected(partition, "Header vendor_boot tidak lengkap.")
         if (header.size < VENDOR_BOOT_V3_MIN_HEADER_SIZE ||
@@ -159,6 +198,31 @@ object FirmwareImageInspector {
             declaredHeaderSize > header.size
         ) {
             return rejected(partition, "Ukuran header vendor_boot tidak valid atau file terpotong.")
+        }
+
+        val vendorRamdiskSize = readUInt32Le(header, 24)
+            ?: return rejected(partition, "Ukuran vendor ramdisk tidak tersedia.")
+        val dtbSize = readUInt32Le(header, 2100)
+            ?: return rejected(partition, "Ukuran DTB tidak tersedia.")
+        val ramdiskTableSize = if (version == 4) {
+            readUInt32Le(header, 2112)
+                ?: return rejected(partition, "Ukuran vendor ramdisk table tidak tersedia.")
+        } else {
+            0L
+        }
+        val bootconfigSize = if (version == 4) {
+            readUInt32Le(header, 2124)
+                ?: return rejected(partition, "Ukuran bootconfig tidak tersedia.")
+        } else {
+            0L
+        }
+        val minimumSize = alignToPage(declaredHeaderSize.toLong(), pageSize.toLong()) +
+            alignToPage(vendorRamdiskSize, pageSize.toLong()) +
+            alignToPage(dtbSize, pageSize.toLong()) +
+            alignToPage(ramdiskTableSize, pageSize.toLong()) +
+            alignToPage(bootconfigSize, pageSize.toLong())
+        if (minimumSize > fileSize) {
+            return rejected(partition, "Ukuran file lebih kecil daripada komponen minimum yang dinyatakan header vendor_boot.")
         }
 
         if (partition != FirmwarePartition.VENDOR_BOOT && partition != FirmwarePartition.UNKNOWN) {
@@ -197,6 +261,18 @@ object FirmwareImageInspector {
     private fun readIntLe(bytes: ByteArray, offset: Int): Int? {
         if (offset < 0 || bytes.size < offset + 4) return null
         return ByteBuffer.wrap(bytes, offset, 4).order(ByteOrder.LITTLE_ENDIAN).int
+    }
+
+    private fun readUInt32Le(bytes: ByteArray, offset: Int): Long? =
+        readIntLe(bytes, offset)?.toLong()?.and(0xFFFF_FFFFL)
+
+    private fun isValidPageSize(pageSize: Int): Boolean =
+        pageSize in 2048..65536 && (pageSize and (pageSize - 1)) == 0
+
+    private fun alignToPage(size: Long, pageSize: Long): Long {
+        if (size <= 0L) return 0L
+        val remainder = size % pageSize
+        return if (remainder == 0L) size else size + (pageSize - remainder)
     }
 
     private fun ByteArray.startsWith(prefix: ByteArray): Boolean {
