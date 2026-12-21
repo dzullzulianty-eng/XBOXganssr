@@ -17,7 +17,7 @@ Dokumen ini menjadi peta kerja utama NovaRoot. Tahap dikerjakan berurutan agar s
 |---|---|---|---|
 | 0 | Fondasi proyek dan build | Struktur Android yang konsisten, konfigurasi Gradle/SDK, workflow CI, APK debug yang berhasil dibuat dan diarsipkan | Build debug CI pertama berhasil; stabilitas build berulang masih perlu dipantau |
 | 1 | Dashboard NovaRoot | Tema hitam-hijau, navigasi, kartu fitur, informasi perangkat, maskot, dan status awal yang tidak mengarang kondisi root | Dashboard sudah berhasil dikompilasi ke APK; uji tampilan di perangkat nyata masih menunggu |
-| 2 | Diagnostik perangkat | Model, produsen, Android/API, ABI, fingerprint/build, status bootloader dan Verified Boot bila tersedia, serta pemeriksaan root read-only | Direncanakan |
+| 2 | Diagnostik perangkat | Model, produsen, Android/API, ABI, fingerprint/build, SoC bila tersedia, status bootloader dan Verified Boot bila tersedia, serta pemeriksaan root read-only | Implementasi awal masuk; menunggu build dan uji perangkat nyata |
 | 3 | Pengelola berkas firmware | Pemilih berkas lokal, identifikasi boot/init_boot/vendor_boot/recovery image, ukuran, checksum SHA-256, salinan cadangan, dan validasi nama/model/build | Direncanakan |
 | 4 | Integrasi patch Magisk | Alur bantuan menggunakan rilis resmi Magisk, pencocokan image dengan firmware perangkat yang tepat, patch pada perangkat bila didukung, dan verifikasi berkas hasil patch | Direncanakan |
 | 5 | Profil kompatibilitas | Matriks perangkat per model, chipset, versi Android, jenis partisi boot, metode OEM, dan hasil pengujian; perangkat yang belum diverifikasi ditandai belum didukung | Direncanakan |
@@ -41,8 +41,11 @@ Dokumen ini menjadi peta kerja utama NovaRoot. Tahap dikerjakan berurutan agar s
 
 ### Tahap 2 — Diagnostik
 - Pemeriksaan awal harus bersifat read-only.
-- Catat keluaran dan waktu pemeriksaan tanpa menyimpan data sensitif.
-- Jika pemeriksaan root tidak mendapat izin atau waktunya habis, tampilkan hasil yang jelas dan tidak menganggap perangkat rusak.
+- Baca model, brand, manufacturer, device codename, hardware, board, fingerprint, build ID, ABI, patch keamanan, Android/API, serta SoC bila API menyediakan nilainya.
+- Baca properti boot hanya jika tersedia; nilai kosong tidak boleh ditafsirkan sebagai perangkat aman atau bootloader terkunci.
+- Catat waktu pemeriksaan lokal tanpa mengunggah data perangkat.
+- Pemeriksaan root hanya menjalankan `su -c id`; timeout dapat berarti dialog persetujuan masih menunggu.
+- Uji interpretasi status bootloader, Verified Boot, dan parsing `uid=0` dengan unit test.
 
 ### Tahap 3–4 — Firmware dan patch
 - Tolak image yang fingerprint/model/build-nya tidak cocok atau belum dapat diverifikasi.

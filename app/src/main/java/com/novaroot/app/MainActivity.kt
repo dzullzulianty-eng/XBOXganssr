@@ -1,6 +1,5 @@
 package com.novaroot.app
 
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -52,9 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
 
 private val Page = Color(0xFF070B0A)
 private val Panel = Color(0xFF151D1B)
@@ -62,18 +58,6 @@ private val PanelAlt = Color(0xFF101715)
 private val Neon = Color(0xFF00E887)
 private val Muted = Color(0xFF9EAAA6)
 private val Line = Color(0xFF293A34)
-
-private data class DeviceSnapshot(
-    val brand: String,
-    val manufacturer: String,
-    val model: String,
-    val android: String,
-    val sdk: Int,
-    val abi: String,
-    val bootloader: String,
-    val verifiedBoot: String,
-    val buildId: String
-)
 
 private data class NovaTool(
     val icon: String,
@@ -87,53 +71,28 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(7, 11, 10)
         window.navigationBarColor = android.graphics.Color.rgb(7, 11, 10)
-        val device = DeviceSnapshot(
-            brand = Build.BRAND.orEmpty(),
-            manufacturer = Build.MANUFACTURER.orEmpty(),
-            model = Build.MODEL.orEmpty(),
-            android = Build.VERSION.RELEASE.orEmpty(),
-            sdk = Build.VERSION.SDK_INT,
-            abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "Tidak diketahui",
-            bootloader = readProperty("ro.boot.flash.locked"),
-            verifiedBoot = readProperty("ro.boot.verifiedbootstate"),
-            buildId = Build.ID.orEmpty()
-        )
-        setContent { NovaRootApp(device) }
-    }
-
-    private fun readProperty(name: String): String = try {
-        val process = Runtime.getRuntime().exec(arrayOf("/system/bin/getprop", name))
-        process.inputStream.bufferedReader().use { it.readText().trim() }
-    } catch (_: Exception) {
-        ""
-    }
-}
-
-private suspend fun checkRootReadOnly(): String = withContext(Dispatchers.IO) {
-    try {
-        val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
-        if (!process.waitFor(5, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            return@withContext "Pemeriksaan melewati batas waktu"
-        }
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        if (process.exitValue() == 0 && output.contains("uid=0")) {
-            "Akses root terdeteksi (uid=0)"
-        } else {
-            "Akses root tidak diberikan atau tidak terdeteksi"
-        }
-    } catch (_: Exception) {
-        "Root belum terdeteksi"
+        setContent { NovaRootApp() }
     }
 }
 
 @Composable
-private fun NovaRootApp(device: DeviceSnapshot) {
-    var rootStatus by remember { mutableStateOf("Belum diperiksa") }
+private fun NovaRootApp() {
+    var device by remember { mutableStateOf(DeviceSnapshot.empty()) }
+    var loadingDevice by remember { mutableStateOf(true) }
+    var deviceRefreshRequest by remember { mutableStateOf(0) }
+    var deviceUpdatedAt by remember { mutableStateOf("") }
+    var rootResult by remember { mutableStateOf(RootCheckResult.notChecked()) }
     var checking by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("Beranda") }
     var dialogTitle by remember { mutableStateOf<String?>(null) }
     var dialogMessage by remember { mutableStateOf("") }
+
+    LaunchedEffect(deviceRefreshRequest) {
+        loadingDevice = true
+        device = DeviceDiagnostics.readDeviceSnapshot()
+        deviceUpdatedAt = DeviceDiagnostics.timestampNow()
+        loadingDevice = false
+    }
 
     val tools = listOf(
         NovaTool("⌕", "Root Checker", "Cek status root", "Pemeriksaan read-only: NovaRoot menjalankan su -c id dan melihat apakah uid=0 tersedia."),
@@ -186,8 +145,13 @@ private fun NovaRootApp(device: DeviceSnapshot) {
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Header()
-                    HeroStatus(rootStatus, checking) { checking = true }
-                    DeviceCard(device)
+                    HeroStatus(rootResult, checking) { checking = true }
+                    DeviceCard(
+                        device = device,
+                        loading = loadingDevice,
+                        updatedAt = deviceUpdatedAt,
+                        onRefresh = { deviceRefreshRequest += 1 }
+                    )
                     Text(
                         "FITUR NOVAROOT",
                         color = Neon,
@@ -236,7 +200,7 @@ private fun NovaRootApp(device: DeviceSnapshot) {
 
     LaunchedEffect(checking) {
         if (checking) {
-            rootStatus = checkRootReadOnly()
+            rootResult = DeviceDiagnostics.checkRootAccess()
             checking = false
         }
     }
@@ -287,7 +251,7 @@ private fun Header() {
 }
 
 @Composable
-private fun HeroStatus(rootStatus: String, checking: Boolean, onCheck: () -> Unit) {
+private fun HeroStatus(result: RootCheckResult, checking: Boolean, onCheck: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = PanelAlt),
         shape = RoundedCornerShape(22.dp),
@@ -319,19 +283,21 @@ private fun HeroStatus(rootStatus: String, checking: Boolean, onCheck: () -> Uni
                 ) {
                     Text("✓", color = Neon, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 13.dp))
                 }
-                Text("STATUS PERANGKAT", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center)
+                Text("STATUS AKSES ROOT", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center)
                 Text(
-                    when {
-                        rootStatus.contains("uid=0") -> "Sudah Root"
-                        rootStatus == "Belum diperiksa" || checking -> "Belum diperiksa"
-                        else -> "Root tidak terdeteksi"
-                    },
-                    color = Neon,
-                    fontSize = 19.sp,
+                    if (checking) "Sedang diperiksa" else result.title,
+                    color = if (result.hasRoot) Neon else Color(0xFFFFC857),
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
-                Text(rootStatus, color = Color.LightGray, fontSize = 10.sp, textAlign = TextAlign.Center, lineHeight = 14.sp)
+                Text(
+                    if (checking) "Menjalankan pemeriksaan read-only..." else result.message,
+                    color = Color.LightGray,
+                    fontSize = 10.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 14.sp
+                )
                 Button(
                     onClick = onCheck,
                     enabled = !checking,
@@ -341,13 +307,21 @@ private fun HeroStatus(rootStatus: String, checking: Boolean, onCheck: () -> Uni
                 ) {
                     Text(if (checking) "Memeriksa..." else "Periksa Root", color = Color(0xFF002B19), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
+                if (result.checkedAt.isNotBlank()) {
+                    Text("Diperiksa: ${result.checkedAt}", color = Muted, fontSize = 8.sp, textAlign = TextAlign.Center)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun DeviceCard(device: DeviceSnapshot) {
+private fun DeviceCard(
+    device: DeviceSnapshot,
+    loading: Boolean,
+    updatedAt: String,
+    onRefresh: () -> Unit
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Panel),
         shape = RoundedCornerShape(20.dp),
@@ -355,7 +329,25 @@ private fun DeviceCard(device: DeviceSnapshot) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("▣  INFORMASI PERANGKAT", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "▣  INFORMASI PERANGKAT",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = onRefresh,
+                    enabled = !loading,
+                    shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Neon),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 11.dp, vertical = 4.dp)
+                ) {
+                    Text(if (loading) "Memuat..." else "Perbarui", color = Neon, fontSize = 10.sp)
+                }
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     color = Color(0xFF0B1310),
@@ -376,21 +368,47 @@ private fun DeviceCard(device: DeviceSnapshot) {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    InfoLine("Produsen", device.manufacturer)
                     InfoLine("Merek", device.brand)
                     InfoLine("Model", device.model)
-                    InfoLine("Android", device.android + " (API " + device.sdk + ")")
-                    InfoLine("ABI", device.abi)
-                    InfoLine("Build", device.buildId)
+                    InfoLine("Codename", device.device)
+                    InfoLine("Android", "${device.android} (API ${device.sdk})")
+                    InfoLine("SoC", device.soc)
+                    InfoLine("ABI utama", device.abi)
                 }
             }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                DeviceState("Bootloader", bootloaderLabel(device.bootloader), Modifier.weight(1f))
-                DeviceState("Verified Boot", verifiedBootLabel(device.verifiedBoot), Modifier.weight(1f))
+                DeviceState("Bootloader", device.bootloaderState, Modifier.weight(1f))
+                DeviceState("Verified Boot", device.verifiedBootState, Modifier.weight(1f))
             }
+
+            androidx.compose.material3.HorizontalDivider(color = Line)
+
+            Text("DETAIL BUILD", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            InfoLine("Hardware", device.hardware)
+            InfoLine("Board", device.board)
+            InfoLine("Patch keamanan", device.securityPatch)
+            InfoLine("Build ID", device.buildId)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Fingerprint", color = Muted, fontSize = 9.sp)
+                Text(
+                    device.fingerprint.ifBlank { "Tidak disediakan oleh sistem" },
+                    color = Color.LightGray,
+                    fontSize = 8.sp,
+                    lineHeight = 11.sp
+                )
+            }
+            Text(
+                if (loading) "Sedang membaca data perangkat..." else "Data dibaca lokal dari Android • ${updatedAt.ifBlank { "Belum diperbarui" }}",
+                color = Muted,
+                fontSize = 9.sp,
+                lineHeight = 13.sp
+            )
         }
     }
 }
@@ -405,16 +423,17 @@ private fun InfoLine(label: String, value: String) {
 
 @Composable
 private fun DeviceState(title: String, state: String, modifier: Modifier = Modifier) {
+    val stateColor = when {
+        state == "Terbuka" || state.startsWith("Orange") -> Color(0xFFFFC857)
+        state == "Terkunci" || state.startsWith("Green") -> Neon
+        state.startsWith("Red") -> Color(0xFFFF6B6B)
+        else -> Muted
+    }
     Column(
         modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF0C1411)).padding(10.dp)
     ) {
         Text(title, color = Muted, fontSize = 9.sp)
-        Text(
-            state,
-            color = if (state == "Terbuka") Color(0xFFFFC857) else Neon,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Text(state, color = stateColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -487,16 +506,3 @@ private fun SimpleTabPage(title: String, onInfo: () -> Unit) {
     }
 }
 
-private fun bootloaderLabel(value: String): String = when (value.trim()) {
-    "0" -> "Terbuka"
-    "1" -> "Terkunci"
-    else -> "Tidak diketahui"
-}
-
-private fun verifiedBootLabel(value: String): String = when (value.trim().lowercase()) {
-    "green" -> "Green"
-    "orange" -> "Orange"
-    "yellow" -> "Yellow"
-    "red" -> "Red"
-    else -> "Tidak diketahui"
-}
