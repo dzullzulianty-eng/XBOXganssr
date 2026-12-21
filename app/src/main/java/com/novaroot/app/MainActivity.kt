@@ -98,7 +98,7 @@ private fun NovaRootApp() {
         NovaTool("⌕", "Root Checker", "Cek status root", "Pemeriksaan read-only: NovaRoot menjalankan su -c id dan melihat apakah uid=0 tersedia."),
         NovaTool("ϟ", "Root Installer", "Panduan Magisk", "Panduan pemasangan root akan disediakan setelah model perangkat dan firmware diverifikasi. Bootloader tidak dibuka otomatis."),
         NovaTool("⚙", "Superuser Manager", "Kelola izin root", "Pengelolaan izin membutuhkan root yang kompatibel. Bagian ini belum diaktifkan."),
-        NovaTool("▣", "Boot Image Patcher", "Persiapan boot image", "Fitur patch belum diaktifkan. Boot image wajib berasal dari model dan versi firmware yang tepat."),
+        NovaTool("▣", "Boot Image Patcher", "Firmware Manager", "Pilih dan periksa file boot image secara read-only. Tahap ini belum melakukan patch atau flashing."),
         NovaTool("🔧", "Recovery Assistant", "Bantuan pemulihan", "Panduan pemulihan perangkat. NovaRoot belum melakukan flashing partisi."),
         NovaTool(">_", "Root Terminal", "Terminal terkontrol", "Terminal root belum diaktifkan. Jangan menjalankan perintah yang belum dipahami.")
     )
@@ -117,7 +117,7 @@ private fun NovaRootApp() {
             containerColor = Page,
             bottomBar = {
                 NavigationBar(containerColor = Color(0xFF0C1210), contentColor = Muted) {
-                    listOf("Beranda" to "⌂", "Log" to "≡", "Keamanan" to "◇", "Tentang" to "ⓘ").forEach { item ->
+                    listOf("Beranda" to "⌂", "Firmware" to "▣", "Log" to "≡", "Keamanan" to "◇", "Tentang" to "ⓘ").forEach { item ->
                         NavigationBarItem(
                             selected = selectedTab == item.first,
                             onClick = { selectedTab = item.first },
@@ -166,11 +166,13 @@ private fun NovaRootApp() {
                         ) {
                             rowTools.forEach { tool ->
                                 ToolCard(tool, Modifier.weight(1f)) {
-                                    if (tool.title == "Root Checker") {
-                                        checking = true
-                                    } else {
-                                        dialogTitle = tool.title
-                                        dialogMessage = tool.detail
+                                    when (tool.title) {
+                                        "Root Checker" -> checking = true
+                                        "Boot Image Patcher" -> selectedTab = "Firmware"
+                                        else -> {
+                                            dialogTitle = tool.title
+                                            dialogMessage = tool.detail
+                                        }
                                     }
                                 }
                             }
@@ -182,13 +184,15 @@ private fun NovaRootApp() {
                         dialogMessage = "Cadangkan data sebelum membuka bootloader. Proses unlock umumnya menghapus data. Gunakan hanya boot image yang cocok dengan model dan build perangkat."
                     }
                     Text(
-                        "Versi ini adalah dashboard diagnosis. Fitur instalasi dan flashing belum aktif.",
+                        "Firmware Manager dapat membaca dan memeriksa image. Patch, unlock bootloader, dan flashing belum aktif.",
                         color = Muted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
+            } else if (selectedTab == "Firmware") {
+                FirmwareManagerScreen(Modifier.padding(inset))
             } else {
                 SimpleTabPage(selectedTab) {
                     dialogTitle = "Informasi NovaRoot"

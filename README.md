@@ -16,6 +16,10 @@ See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) for the phased plan, milest
 
 Implementasi diagnostik lokal dan batasannya dijelaskan di [dokumen Tahap 2](docs/PHASE2_DEVICE_DIAGNOSTICS.md). Unit test dan build APK pada GitHub Actions telah berhasil; validasi pada perangkat fisik masih diperlukan.
 
+## Tahap 3 — Firmware Manager
+
+Firmware Manager read-only dijelaskan di [dokumen Tahap 3](docs/PHASE3_FIRMWARE_MANAGER.md). Fitur ini memilih file dengan Android document picker, memeriksa header dasar, menghitung SHA-256, dan menyimpan salinan privat jika valid. Kecocokan model/build dan uji file nyata masih harus diverifikasi.
+
 ## Build
 Push to `main`, then open the **Actions** tab and download the `NovaRoot-debug-apk` artifact after **Build NovaRoot APK** succeeds.
 

@@ -18,7 +18,7 @@ Dokumen ini menjadi peta kerja utama NovaRoot. Tahap dikerjakan berurutan agar s
 | 0 | Fondasi proyek dan build | Struktur Android yang konsisten, konfigurasi Gradle/SDK, workflow CI, APK debug yang berhasil dibuat dan diarsipkan | Build debug CI pertama berhasil; stabilitas build berulang masih perlu dipantau |
 | 1 | Dashboard NovaRoot | Tema hitam-hijau, navigasi, kartu fitur, informasi perangkat, maskot, dan status awal yang tidak mengarang kondisi root | Dashboard sudah berhasil dikompilasi ke APK; uji tampilan di perangkat nyata masih menunggu |
 | 2 | Diagnostik perangkat | Model, produsen, Android/API, ABI, fingerprint/build, SoC bila tersedia, status bootloader dan Verified Boot bila tersedia, serta pemeriksaan root read-only | Unit test dan build APK CI berhasil; menunggu uji perangkat nyata |
-| 3 | Pengelola berkas firmware | Pemilih berkas lokal, identifikasi boot/init_boot/vendor_boot/recovery image, ukuran, checksum SHA-256, salinan cadangan, dan validasi nama/model/build | Direncanakan |
+| 3 | Pengelola berkas firmware | Pemilih SAF, identifikasi raw boot/vendor_boot, ukuran, SHA-256, salinan privat terpisah, dan pemeriksaan header dasar | Implementasi read-only masuk; menunggu build serta uji impor file nyata |
 | 4 | Integrasi patch Magisk | Alur bantuan menggunakan rilis resmi Magisk, pencocokan image dengan firmware perangkat yang tepat, patch pada perangkat bila didukung, dan verifikasi berkas hasil patch | Direncanakan |
 | 5 | Profil kompatibilitas | Matriks perangkat per model, chipset, versi Android, jenis partisi boot, metode OEM, dan hasil pengujian; perangkat yang belum diverifikasi ditandai belum didukung | Direncanakan |
 | 6 | Asisten instalasi dan pemulihan | Petunjuk resmi untuk bootloader yang telah dibuka pengguna, pemeriksaan pra-instalasi, instruksi pemulihan/rollback, dan konfirmasi berulang sebelum tindakan sistem | Direncanakan |
@@ -47,7 +47,16 @@ Dokumen ini menjadi peta kerja utama NovaRoot. Tahap dikerjakan berurutan agar s
 - Pemeriksaan root hanya menjalankan `su -c id`; timeout dapat berarti dialog persetujuan masih menunggu.
 - Uji interpretasi status bootloader, Verified Boot, dan parsing `uid=0` dengan unit test.
 
-### Tahap 3–4 — Firmware dan patch
+### Tahap 3 — Firmware Manager (read-only)
+- Gunakan Android Storage Access Framework untuk meminta pengguna memilih file; jangan meminta izin seluruh penyimpanan.
+- Impor secara streaming dengan batas ukuran, pengecekan ruang kosong, dan SHA-256.
+- Kenali magic/header boot image dan vendor_boot; nama file hanya petunjuk kandidat partisi.
+- Simpan salinan privat terpisah dan jangan mengubah file sumber.
+- Tolak format tak dikenal, file terkompresi, arsip OTA, header rusak, atau ketidaksesuaian magic dan kandidat nama partisi.
+- Tampilkan bahwa model/build belum diverifikasi. Header standar tidak cukup untuk membuktikan asal firmware.
+- Belum ada ekstraksi ramdisk, patch, unlock, atau flashing.
+
+### Tahap 4 — Integrasi patch Magisk
 - Tolak image yang fingerprint/model/build-nya tidak cocok atau belum dapat diverifikasi.
 - Jangan pernah menggunakan boot image dari perangkat lain.
 - Simpan image asli dan hasil patch sebagai berkas terpisah.
