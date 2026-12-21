@@ -36,6 +36,14 @@ class FirmwareImageInspectorTest {
     }
 
     @Test
+    fun rejectsBootImageWhoseDeclaredKernelDoesNotFitFile() {
+        val header = androidBootHeader(version = 3)
+        putInt(header, 8, 8192)
+        val result = FirmwareImageInspector.inspect("boot.img", header, 4096L)
+        assertFalse(result.accepted)
+    }
+
+    @Test
     fun vendorBootRequiresVendorMagicAndSupportedHeader() {
         val header = vendorBootHeader(version = 4)
         val result = FirmwareImageInspector.inspect("vendor_boot.img", header, 8192L)
@@ -75,6 +83,7 @@ class FirmwareImageInspectorTest {
             putInt(bytes, 20, 1580)
         }
         putInt(bytes, 40, version)
+        if (version == 4) putInt(bytes, 1580, 0)
         return bytes
     }
 
@@ -82,7 +91,8 @@ class FirmwareImageInspectorTest {
         val bytes = ByteArray(4096)
         "VNDRBOOT".toByteArray(Charsets.US_ASCII).copyInto(bytes, 0)
         putInt(bytes, 8, version)
-        putInt(bytes, 2096, 2112)
+        putInt(bytes, 12, 4096)
+        putInt(bytes, 2096, if (version == 4) 2128 else 2112)
         return bytes
     }
 
