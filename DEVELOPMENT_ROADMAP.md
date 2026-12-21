@@ -1,0 +1,72 @@
+# NovaRoot — Tahap Pengembangan
+
+Dokumen ini menjadi peta kerja utama NovaRoot. Tahap dikerjakan berurutan agar setiap kemampuan dapat diuji sebelum fitur yang lebih berisiko ditambahkan.
+
+## Prinsip proyek
+
+- NovaRoot adalah pendamping pengelolaan root Android, bukan aplikasi untuk membobol perangkat.
+- Tidak ada eksploit untuk melewati kunci bootloader, FRP, PIN, atau proteksi keamanan lain.
+- Pengguna harus memiliki perangkat dan menyetujui setiap tindakan yang dapat mengubah sistem.
+- Tidak ada proses flashing otomatis sebelum perangkat, firmware, partisi target, dan metode pemulihan diverifikasi.
+- Dukungan setiap merek/model harus dibuktikan lewat pengujian; NovaRoot tidak menjanjikan root universal untuk semua Android.
+- Berkas asli tidak boleh ditimpa. Buat salinan cadangan dan checksum sebelum proses yang mengubah berkas.
+
+## Roadmap
+
+| Tahap | Fokus | Hasil yang harus tersedia | Status |
+|---|---|---|---|
+| 0 | Fondasi proyek dan build | Struktur Android yang konsisten, konfigurasi Gradle/SDK, workflow CI, APK debug yang berhasil dibuat dan diarsipkan | Berjalan — build CI pertama masih perlu diverifikasi |
+| 1 | Dashboard NovaRoot | Tema hitam-hijau, navigasi, kartu fitur, informasi perangkat, maskot, dan status awal yang tidak mengarang kondisi root | Source dashboard sudah masuk; kompilasi dan uji tampilan menunggu |
+| 2 | Diagnostik perangkat | Model, produsen, Android/API, ABI, fingerprint/build, status bootloader dan Verified Boot bila tersedia, serta pemeriksaan root read-only | Direncanakan |
+| 3 | Pengelola berkas firmware | Pemilih berkas lokal, identifikasi boot/init_boot/vendor_boot/recovery image, ukuran, checksum SHA-256, salinan cadangan, dan validasi nama/model/build | Direncanakan |
+| 4 | Integrasi patch Magisk | Alur bantuan menggunakan rilis resmi Magisk, pencocokan image dengan firmware perangkat yang tepat, patch pada perangkat bila didukung, dan verifikasi berkas hasil patch | Direncanakan |
+| 5 | Profil kompatibilitas | Matriks perangkat per model, chipset, versi Android, jenis partisi boot, metode OEM, dan hasil pengujian; perangkat yang belum diverifikasi ditandai belum didukung | Direncanakan |
+| 6 | Asisten instalasi dan pemulihan | Petunjuk resmi untuk bootloader yang telah dibuka pengguna, pemeriksaan pra-instalasi, instruksi pemulihan/rollback, dan konfirmasi berulang sebelum tindakan sistem | Direncanakan |
+| 7 | Manajemen superuser | Deteksi manajer root yang terpasang, status izin, log pemeriksaan, dan pintasan ke aplikasi manajer resmi; tidak meminta izin root tanpa kebutuhan jelas | Direncanakan |
+| 8 | Pengujian dan rilis | Pengujian unit/UI, uji perangkat nyata, pemeriksaan keamanan, penandatanganan rilis, changelog, dan distribusi APK/AAB | Direncanakan |
+
+## Rincian kriteria penyelesaian
+
+### Tahap 0 — Fondasi dan build
+- Workflow GitHub Actions harus selesai dengan status sukses.
+- APK debug harus benar-benar muncul sebagai artifact.
+- Kesalahan kompilasi diperbaiki sebelum menambah fitur yang lebih kompleks.
+- Catat versi Gradle, Android Gradle Plugin, Kotlin, JDK, compile SDK, dan target SDK.
+
+### Tahap 1 — Dashboard
+- Status root dimulai sebagai **Belum diperiksa**.
+- Informasi perangkat dibaca dari sistem, bukan nilai contoh yang ditulis tetap.
+- Status bootloader dan Verified Boot boleh menampilkan **Tidak diketahui** bila properti tidak tersedia.
+- Seluruh kartu fitur yang belum tersedia harus ditandai sebagai panduan/placeholder, bukan tombol yang berpura-pura melakukan instalasi.
+
+### Tahap 2 — Diagnostik
+- Pemeriksaan awal harus bersifat read-only.
+- Catat keluaran dan waktu pemeriksaan tanpa menyimpan data sensitif.
+- Jika pemeriksaan root tidak mendapat izin atau waktunya habis, tampilkan hasil yang jelas dan tidak menganggap perangkat rusak.
+
+### Tahap 3–4 — Firmware dan patch
+- Tolak image yang fingerprint/model/build-nya tidak cocok atau belum dapat diverifikasi.
+- Jangan pernah menggunakan boot image dari perangkat lain.
+- Simpan image asli dan hasil patch sebagai berkas terpisah.
+- Tampilkan checksum dan peringatan bahwa image yang salah dapat menyebabkan bootloop.
+- Gunakan Magisk dari kanal/rilis resminya; jangan mengemas APK Magisk yang dimodifikasi atau mengambil image firmware dari sumber yang tidak jelas.
+
+### Tahap 5–6 — Kompatibilitas dan instalasi
+- Mulai dari satu model uji yang dimiliki dan dapat dipulihkan, bukan klaim dukungan semua merek.
+- Prosedur unlock harus mengikuti metode resmi OEM dan menjelaskan kemungkinan penghapusan data.
+- Tahap awal hanya menyiapkan panduan dan pemeriksaan. Eksekusi flashing baru boleh dipertimbangkan setelah metode resmi dan pemulihan untuk model tersebut diuji secara khusus.
+- Selalu sediakan langkah berhenti jika syarat tidak terpenuhi.
+
+### Tahap 7–8 — Manajemen dan rilis
+- Tampilkan izin superuser secara transparan dan minimalkan akses.
+- Jangan mengumpulkan log atau informasi perangkat di server tanpa persetujuan.
+- Rilis publik hanya setelah build reproducible, pengujian perangkat, dan catatan risiko tersedia.
+
+## Kriteria rilis minimum
+
+NovaRoot belum boleh disebut siap untuk memasang root sampai:
+1. Build CI berhasil dan artifact APK dapat diunduh.
+2. Dashboard dan diagnostik diuji di perangkat Android nyata.
+3. Dukungan model/firmware ditetapkan berdasarkan hasil uji.
+4. Alur patch dan pemulihan memiliki verifikasi serta dokumentasi.
+5. Tidak ada fitur yang mengklaim sukses sebelum sistem benar-benar mengonfirmasi hasilnya.
